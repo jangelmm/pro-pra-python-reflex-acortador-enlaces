@@ -1,4 +1,3 @@
-# acortador_enlaces/state.py
 import reflex as rx
 import secrets
 from typing import List
@@ -10,26 +9,23 @@ class LinkState(rx.State):
     last_short_url: str = ""
     error_message: str = ""
     
-    # --- AÑADE ESTE MÉTODO ---
     def set_original_url(self, url: str):
         self.original_url = url
-    # -------------------------
 
     @rx.var
     def all_links(self) -> List[ShortenedURL]:
         """Obtiene todos los enlaces de la base de datos, ordenados por fecha."""
         with rx.session() as session:
-            # CORRECCIÓN: session.exec es más moderno que session.query
             return session.exec(ShortenedURL.select().order_by(ShortenedURL.id.desc())).all()
 
     def shorten_url(self):
-        # ... el resto del archivo sigue igual ...
+        """Maneja la lógica para crear un nuevo enlace acortado."""
         if not self.original_url.strip() or not (self.original_url.startswith("http://") or self.original_url.startswith("https://")):
             self.error_message = "Por favor, introduce una URL válida (http:// o https://)."
             return
 
         self.error_message = ""
-        short_code = secrets.token_urlsafe(5)
+        short_code = secrets.token_urlsafe(5) # Genera un código aleatorio y seguro
 
         with rx.session() as session:
             new_link = ShortenedURL(
@@ -39,8 +35,9 @@ class LinkState(rx.State):
             session.add(new_link)
             session.commit()
         
-        self.last_short_url = f"{self.router.page.host}/r/{short_code}"
-        self.original_url = ""
+        # CORRECCIÓN: Se usa self.router.url.origin en lugar de self.router.page.host
+        self.last_short_url = f"{self.router.url.origin}/r/{short_code}"
+        self.original_url = "" # Limpia el input
 
 class RedirectState(rx.State):
     """Estado para manejar la redirección."""
@@ -51,9 +48,9 @@ class RedirectState(rx.State):
             return rx.redirect("/")
 
         with rx.session() as session:
-            # CORRECCIÓN: session.exec es más moderno que session.query
             link = session.exec(ShortenedURL.select().where(ShortenedURL.short_code == short_code)).first()
             if link:
-                return rx.redirect(link.original_url, external=True)
+                # CORRECCIÓN: Se eliminó el argumento 'external=True'
+                return rx.redirect(link.original_url)
             else:
                 return rx.redirect("/")
